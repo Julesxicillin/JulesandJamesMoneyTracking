@@ -155,6 +155,9 @@ const DEFAULT_DATA = {
   todaDeposits: [
     { id: "t_init", month: "Jun–Nov 2026", amount: 3012.97, note: "Initial GoTyme balance (6 mos @ ₱500 + ₱12.97 tubo)", loggedAt: "2026-11-30 12:00 PM" }
   ],
+  bucketLedger: [
+    { id: "l_init", bucketId: "b1", type: "in", month: "2026-12", amount: 26302, actor: "All", note: "Initial on-hand balance (after Maya withdrawal, Deca loan, 13th month, supplies & DPs)", loggedAt: "2026-12-24 01:00:00" }
+  ],
   bills: [
     { id: 201, owner: "Jules", title: "MacBook Installment (Dec)", amount: 4132.81, dueDate: "2026-12-05", paid: false },
     { id: 202, owner: "Jules", title: "Adobe", amount: 855, dueDate: "2026-12-20", paid: false },
@@ -180,9 +183,18 @@ const DEFAULT_DATA = {
   updatedAt: 0
 };
 
-let db = JSON.parse(localStorage.getItem(KEY) || "null") || DEFAULT_DATA;
-if (!Array.isArray(db.todaDeposits)) db.todaDeposits = DEFAULT_DATA.todaDeposits.slice();
+function normalizeDb(raw) {
+  const base = { ...DEFAULT_DATA, ...(raw || {}) };
+  if (!Array.isArray(base.todaDeposits)) base.todaDeposits = DEFAULT_DATA.todaDeposits.slice();
+  if (!Array.isArray(base.bucketLedger)) base.bucketLedger = DEFAULT_DATA.bucketLedger.slice();
+  if (!Array.isArray(base.buckets) || !base.buckets.length) base.buckets = DEFAULT_DATA.buckets.slice();
+  if (!Array.isArray(base.income)) base.income = DEFAULT_DATA.income.slice();
+  if (!Array.isArray(base.bills)) base.bills = DEFAULT_DATA.bills.slice();
+  if (!Array.isArray(base.cashLog)) base.cashLog = DEFAULT_DATA.cashLog.slice();
+  return base;
+}
 
+let db = normalizeDb(JSON.parse(localStorage.getItem(KEY) || "null"));
 let tab = "home";
 let ownerFilter = "All";
 
@@ -274,8 +286,7 @@ async function cloudPull() {
       const remoteTs = Number(rows[0].updated_at || remote.updatedAt || 0);
       const localTs = Number(db.updatedAt || 0);
       if (remoteTs > localTs) {
-        db = { ...DEFAULT_DATA, ...remote, updatedAt: remoteTs };
-        if (!Array.isArray(db.todaDeposits)) db.todaDeposits = [];
+        db = normalizeDb({ ...remote, updatedAt: remoteTs });
         localStorage.setItem(KEY, JSON.stringify(db));
         render();
       }
@@ -377,6 +388,13 @@ function downloadBillICS(bill) {
   a.href = URL.createObjectURL(blob);
   a.download = `due-${bill.owner.toLowerCase()}-${bill.dueDate}.ics`;
   a.click();
+}
+
+function bucketMonthSummary(bucketId, monthStr) {
+  const rows = (db.bucketLedger || []).filter(r => r.bucketId === bucketId && r.month === monthStr);
+  const inAmt = rows.filter(r => r.type === "in").reduce((a, b) => a + Number(b.amount || 0), 0);
+  const outAmt = rows.filter(r => r.type === "out").reduce((a, b) => a + Number(b.amount || 0), 0);
+  return { inAmt, outAmt, rows };
 }
 
 function render() {
@@ -549,10 +567,14 @@ function render() {
   }
 
   if (tab === "savings") {
+    const curMonth = new Date().toISOString().slice(0, 7);
     app.innerHTML = `
       <div class="sec-title">Savings, Business & Reserve Buckets</div>
       ${db.buckets.map((bk, idx) => {
         const pct = Math.min(100, (bk.saved / bk.target) * 100);
+        const sum = bucketMonthSummary(bk.id, curMonth);
+        const isHouseWedding = bk.id === "b1";
+        const ledgerRows = (db.bucketLedger || []).filter(r => r.bucketId === bk.id);
         return `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -561,10 +583,47 @@ function render() {
           </div>
           <div style="font-size:14px;margin-top:4px">${fmt(bk.saved)} / ${fmt(bk.target)}</div>
           <div class="progress"><div style="width:${pct}%"></div></div>
-          <div style="display:flex;gap:6px;margin-top:8px">
-            <input type="number" step="0.01" id="bk_${idx}" placeholder="Add ₱ amount" style="padding:6px">
-            <button class="btn" onclick="addBucket(${idx})" style="padding:6px 12px">+ Save</button>
-          </div>
+
+          ${isHouseWedding ? `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+              <input type="month" id="bk_month_${idx}" value="${curMonth}" style="padding:6px">
+              <select id="bk_actor_${idx}" style="padding:6px">
+                <option value="Jules">Jules</option>
+                <option value="James">James</option>
+                <option value="All">All (Shared)</option>
+              </select>
+              <input type="number" step="0.01" id="bk_amt_${idx}" placeholder="Amount (₱)" style="padding:6px">
+              <input type="text" id="bk_note_${idx}" placeholder="Note (e.g., Dec hulog / DP)" style="padding:6px">
+              <button class="btn" onclick="addBucketTx(${idx}, 'in')" style="padding:7px 10px">+ Hulog</button>
+              <button class="btn sm" onclick="addBucketTx(${idx}, 'out')" style="padding:7px 10px">- Release</button>
+            </div>
+            <div style="margin-top:10px;font-size:12px;background:var(--bg);padding:8px 10px;border-radius:10px">
+              <div><strong>${curMonth} Summary:</strong> Hulog <span style="color:var(--ok);font-weight:700">+${fmt(sum.inAmt)}</span> · Release <span style="color:var(--danger);font-weight:700">-${fmt(sum.outAmt)}</span></div>
+            </div>
+            <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+              <div class="meta" style="font-weight:700;margin-bottom:4px">Hulog & Release History (Who, Month, Date & Time)</div>
+              ${ledgerRows.length ? ledgerRows.map(r => `
+                <div class="row" style="padding:6px 0">
+                  <div class="info">
+                    <div class="title" style="font-size:12px">
+                      ${r.type === "in" ? "Hulog" : "Release"} · ${r.month} · ${r.note}
+                      <span class="badge ${r.actor === 'All' ? '' : r.actor.toLowerCase()}">${r.actor}</span>
+                    </div>
+                    <div class="meta">Logged: ${r.loggedAt}</div>
+                  </div>
+                  <div class="amt" style="font-size:12px;color:${r.type === 'in' ? 'var(--ok)' : 'var(--danger)'}">
+                    ${r.type === "in" ? "+" : "-"}${fmt(r.amount)}
+                  </div>
+                </div>
+              `).join("") : `<div class="meta">Wala pay hulog/release entries.</div>`}
+            </div>
+          ` : `
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <input type="number" step="0.01" id="bk_${idx}" placeholder="Add ₱ amount" style="padding:6px">
+              <button class="btn" onclick="addBucket(${idx})" style="padding:6px 12px">+ Save</button>
+            </div>
+          `}
+
           ${bk.id === "b_toda" ? `
             <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
               <input type="month" id="toda_month" value="2026-12" style="flex:1;min-width:130px;padding:6px">
@@ -642,6 +701,60 @@ function addBucket(idx) {
   const val = Number(inp.value);
   if (!val) return;
   db.buckets[idx].saved = Number(db.buckets[idx].saved || 0) + val;
+  save();
+}
+function addBucketTx(idx, type) {
+  const bk = db.buckets[idx];
+  const amtEl = document.getElementById(`bk_amt_${idx}`);
+  const monthEl = document.getElementById(`bk_month_${idx}`);
+  const actorEl = document.getElementById(`bk_actor_${idx}`);
+  const noteEl = document.getElementById(`bk_note_${idx}`);
+
+  const amt = Number(amtEl ? amtEl.value : 0);
+  if (!amt || amt <= 0) {
+    alert("Pagbutang og valid nga amount.");
+    return;
+  }
+
+  const month = (monthEl && monthEl.value) ? monthEl.value : new Date().toISOString().slice(0, 7);
+  const actor = (actorEl && actorEl.value) ? actorEl.value : "Jules";
+  const note = (noteEl && noteEl.value.trim()) ? noteEl.value.trim() : (type === "in" ? "Monthly hulog" : "Released / withdrawal");
+
+  const currentSaved = Number(bk.saved || 0);
+  if (type === "out" && amt > currentSaved) {
+    alert(`Dili pwede mo-release og ${fmt(amt)} kay ${fmt(currentSaved)} ra ang balance sa bucket.`);
+    return;
+  }
+
+  const nowStr = new Date().toLocaleString("en-PH", {
+    year: "numeric", month: "short", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+
+  if (!Array.isArray(db.bucketLedger)) db.bucketLedger = [];
+  db.bucketLedger.unshift({
+    id: Date.now(),
+    bucketId: bk.id,
+    type,
+    month,
+    amount: amt,
+    actor,
+    note,
+    loggedAt: nowStr
+  });
+
+  bk.saved = type === "in" ? currentSaved + amt : currentSaved - amt;
+
+  if (bk.id === "b1") {
+    db.cashLog.unshift({
+      id: Date.now() + 1,
+      title: `${type === "in" ? "Hulog" : "Release"} · 2027 House & Wedding (${actor}) — ${note}`,
+      amount: amt,
+      date: nowStr,
+      type
+    });
+  }
+
   save();
 }
 function addTodaDeposit(idx) {
