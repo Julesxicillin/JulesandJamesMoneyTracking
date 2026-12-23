@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jules & James · Money & 2027 Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d9488">
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --text: #1e293b; --muted: #64748b;
+    --border: #e2e8f0; --accent: #0d9488; --accent2: #d97706;
+    --danger: #dc2626; --ok: #16a34a;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+    --border: #334155; --accent: #14b8a6; --accent2: #f59e0b;
+    --danger: #f87171; --ok: #4ade80;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  header {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  header .sub { font-size: 11px; color: var(--muted); }
+  .hbtns button {
+    background: transparent; border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; margin-left: 6px;
+  }
+  .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .cd-box {
+    background: linear-gradient(135deg, var(--accent), #0f766e); color: #fff;
+    border-radius: 14px; padding: 16px; margin-bottom: 12px; text-align: center;
+  }
+  .cd-box .label { font-size: 12px; opacity: .9; text-transform: uppercase; letter-spacing: .5px; }
+  .cd-box .timer { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .stat .lbl { font-size: 11px; color: var(--muted); }
+  .stat .val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .val.ok { color: var(--ok); } .val.danger { color: var(--danger); } .val.gold { color: var(--accent2); }
+  .progress { background: var(--border); border-radius: 99px; height: 10px; overflow: hidden; margin-top: 8px; }
+  .progress > div { background: var(--accent); height: 100%; transition: width .3s; }
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+    border-top: 1px solid var(--border); display: flex; z-index: 20;
+  }
+  nav button {
+    flex: 1; padding: 11px 4px; border: none; background: none; color: var(--muted);
+    font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 11px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 12px; cursor: pointer;
+  }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .info { flex: 1; }
+  .row .title { font-size: 14px; font-weight: 600; }
+  .row .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .row.paid .title { text-decoration: line-through; opacity: .55; }
+  .amt { font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .badge {
+    font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 600;
+    background: var(--border); color: var(--text); margin-left: 4px;
+  }
+  .badge.jules { background: #ccfbf1; color: #115e59; }
+  .badge.james { background: #fef3c7; color: #92400e; }
+  form.add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  form.add .full { grid-column: 1 / -1; }
+  input, select {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .btn {
+    background: var(--accent); color: #fff; border: none; padding: 10px 14px;
+    border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .btn.sm { padding: 4px 8px; font-size: 11px; background: var(--danger); }
+  .sec-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Jules & James Hub</h1>
+    <div class="sub">Wedding & 2027 Money Tracker</div>
+  </div>
+  <div class="hbtns">
+    <button onclick="exportData()" title="Backup JSON">⬇️</button>
+    <button onclick="toggleTheme()" id="themeBtn">🌙</button>
+  </div>
+</header>
+
+<div class="container" id="app"></div>
+
+<nav>
+  <button onclick="setTab('home')" id="nav-home" class="active">Overview</button>
+  <button onclick="setTab('income')" id="nav-income">Income</button>
+  <button onclick="setTab('bills')" id="nav-bills">Bills</button>
+  <button onclick="setTab('savings')" id="nav-savings">Savings</button>
+  <button onclick="setTab('alloc')" id="nav-alloc">Allocation</button>
+</nav>
+
+<script>
+const KEY = "jj_finance_v1";
+const GOAL_2027 = 200000;
+const WEDDING_DATE = new Date("2027-04-08T08:00:00");
+
+const DEFAULT_DATA = {
+  cashLog: [
+    { id: 1, title: "Withdraw from Maya Savings", amount: 63700, date: "Dec 4", type: "in" },
+    { id: 2, title: "Loan Difference Deca", amount: 33000, date: "Dec 5", type: "out" },
+    { id: 3, title: "13th Month (James)", amount: 20000, date: "Dec", type: "in" },
+    { id: 4, title: "Gifts / Souvenirs", amount: 5000, date: "Dec", type: "out" },
+    { id: 5, title: "Wedding Supplies (Corsage 357, Essentials 1626, Boutonniere 108, Tulips 204, Paypay 1728)", amount: 4023, date: "Dec", type: "out" },
+    { id: 6, title: "DP Infinite Love Decor", amount: 10000, date: "Dec", type: "out" },
+    { id: 7, title: "Events by Donna Supplier", amount: 3375, date: "Dec", type: "out" },
+    { id: 8, title: "Hatag ni James kay Mama & Papa (Christmas)", amount: 2000, date: "Dec", type: "out" }
+  ],
+  income: [
+    { id: 101, owner: "James", category: "13th Month", title: "13th Month Pay", amount: 20000, date: "2026-12" }
+  ],
+  bills: [
+    { id: 201, owner: "Jules", title: "Shopee (until April 2027)", amount: 3043.56, due: "Jan 15", paid: false },
+    { id: 202, owner: "Jules", title: "Samal Lot (Total w/ James: ₱4,590)", amount: 2295, due: "Dec 30", paid: false },
+    { id: 203, owner: "Jules", title: "Internet Sirib", amount: 1000, due: "Dec 26", paid: false },
+    { id: 204, owner: "Jules", title: "James TikTok", amount: 2000, due: "Jan 5", paid: false },
+    { id: 205, owner: "Jules", title: "Adobe", amount: 855, due: "Dec 20", paid: false },
+    { id: 206, owner: "Jules", title: "MacBook Installment (Dec)", amount: 4132.81, due: "Dec 5", paid: false },
+    { id: 207, owner: "Jules", title: "Insurance", amount: 2085, due: "Dec 26", paid: false },
+    { id: 208, owner: "Jules", title: "Insurance Plus", amount: 3240.41, due: "Dec 29", paid: false },
+    { id: 209, owner: "Jules", title: "Starlink (credit to Atome)", amount: 4099, due: "Dec 25", paid: false },
+    { id: 210, owner: "Jules", title: "MacBook Installment (Jan)", amount: 4132.81, due: "Jan 6", paid: false }
+  ],
+  buckets: [
+    { id: "b1", name: "2027 House & Wedding (On Hand)", saved: 26302, target: 200000 },
+    { id: "b2", name: "Emergency Savings (Post-Wedding)", saved: 0, target: 50000 },
+    { id: "b3", name: "Monthly Savings", saved: 0, target: 30000 },
+    { id: "b4", name: "Cushion Money", saved: 0, target: 15000 },
+    { id: "b5", name: "Travel Savings", saved: 0, target: 20000 },
+    { id: "b6", name: "Renovation Savings (Deca Mulig)", saved: 0, target: 50000 }
+  ]
+};
+
+let db = JSON.parse(localStorage.getItem(KEY) || "null") || DEFAULT_DATA;
+let tab = "home";
+let ownerFilter = "All";
+
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); render(); }
+function fmt(n) { return "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  document.getElementById("nav-" + t).classList.add("active");
+  render();
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.getElementById("themeBtn").textContent = next === "dark" ? "☀️" : "🌙";
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "jules-james-finance-backup.json";
+  a.click();
+}
+
+function render() {
+  const app = document.getElementById("app");
+  if (tab === "home") {
+    const cashIn = db.cashLog.filter(x => x.type === "in").reduce((a, b) => a + b.amount, 0);
+    const cashOut = db.cashLog.filter(x => x.type === "out").reduce((a, b) => a + b.amount, 0);
+    const moneyOnHand = cashIn - cashOut;
+    const unpaidBills = db.bills.filter(b => !b.paid).reduce((a, b) => a + Number(b.amount), 0);
+    const pct = Math.min(100, (moneyOnHand / GOAL_2027) * 100);
+
+    app.innerHTML = `
+      <div class="cd-box">
+        <div class="label">Countdown to Our Wedding · April 8, 2027</div>
+        <div class="timer" id="wTimer">Loading...</div>
+      </div>
+
+      <div class="grid2">
+        <div class="card stat">
+          <div class="lbl">Money on Hand (Wedding/House)</div>
+          <div class="val ok">${fmt(moneyOnHand)}</div>
+        </div>
+        <div class="card stat">
+          <div class="lbl">Unpaid Bills Total</div>
+          <div class="val danger">${fmt(unpaidBills)}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700">
+          <span>2027 Savings Goal</span>
+          <span>${fmt(moneyOnHand)} / ₱200,000.00 (${pct.toFixed(1)}%)</span>
+        </div>
+        <div class="progress"><div style="width:${pct}%"></div></div>
+      </div>
+
+      <div class="sec-title">Cash on Hand Breakdown</div>
+      <div class="card">
+        ${db.cashLog.map(c => `
+          <div class="row">
+            <div class="info">
+              <div class="title">${c.title}</div>
+              <div class="meta">${c.date}</div>
+            </div>
+            <div class="amt" style="color:${c.type === 'in' ? 'var(--ok)' : 'var(--danger)'}">
+              ${c.type === 'in' ? '+' : '-'}${fmt(c.amount)}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    startCountdown();
+  }
+
+  if (tab === "income") {
+    const filtered = ownerFilter === "All" ? db.income : db.income.filter(x => x.owner === ownerFilter);
+    const tot = filtered.reduce((a, b) => a + Number(b.amount), 0);
+    app.innerHTML = `
+      <div class="tabs">
+        ${["All", "Jules", "James"].map(o => `<button class="pill ${ownerFilter===o?'active':''}" onclick="ownerFilter='${o}';render()">${o}</button>`).join("")}
+      </div>
+      <div class="card stat">
+        <div class="lbl">Total Recorded Income (${ownerFilter})</div>
+        <div class="val ok">${fmt(tot)}</div>
+      </div>
+      <div class="card">
+        <div class="sec-title" style="margin-top:0">Add Income / Bonus / Incentive</div>
+        <form class="add" onsubmit="addIncome(event)">
+          <select id="iOwner"><option value="James">James</option><option value="Jules">Jules</option></select>
+          <select id="iCat"><option>Sahod</option><option>Bonus / 13th Month</option><option>Incentive</option><option>Other</option></select>
+          <input id="iTitle" class="full" placeholder="Description (e.g., Dec Cutoff Sahod)" required>
+          <input id="iAmt" type="number" step="0.01" placeholder="Amount (₱)" required>
+          <input id="iDate" type="month" value="2026-12">
+          <button class="btn full" type="submit">+ Add Income</button>
+        </form>
+      </div>
+      <div class="card">
+        ${filtered.length ? filtered.map(x => `
+          <div class="row">
+            <div class="info">
+              <div class="title">${x.title} <span class="badge ${x.owner.toLowerCase()}">${x.owner}</span></div>
+              <div class="meta">${x.category} · ${x.date}</div>
+            </div>
+            <div class="amt ok">+${fmt(x.amount)}</div>
+            <button class="btn sm" onclick="delIncome(${x.id})">✕</button>
+          </div>
+        `).join("") : `<div class="meta">No entries yet.</div>`}
+      </div>
+    `;
+  }
+
+  if (tab === "bills") {
+    const filtered = ownerFilter === "All" ? db.bills : db.bills.filter(x => x.owner === ownerFilter);
+    const unpaid = filtered.filter(b => !b.paid).reduce((a, b) => a + Number(b.amount), 0);
+    app.innerHTML = `
+      <div class="tabs">
+        ${["All", "Jules", "James"].map(o => `<button class="pill ${ownerFilter===o?'active':''}" onclick="ownerFilter='${o}';render()">${o}</button>`).join("")}
+      </div>
+      <div class="card stat">
+        <div class="lbl">Unpaid Bills (${ownerFilter})</div>
+        <div class="val danger">${fmt(unpaid)}</div>
+      </div>
+      <div class="card">
+        <div class="sec-title" style="margin-top:0">Add Bill / Bayrunon</div>
+        <form class="add" onsubmit="addBill(event)">
+          <select id="bOwner"><option value="James">James</option><option value="Jules">Jules</option></select>
+          <input id="bDue" placeholder="Due date (e.g., Jan 15)" required>
+          <input id="bTitle" class="full" placeholder="Bill name" required>
+          <input id="bAmt" type="number" step="0.01" placeholder="Amount (₱)" required>
+          <button class="btn" type="submit">+ Add Bill</button>
+        </form>
+      </div>
+      <div class="card">
+        ${filtered.map(b => `
+          <div class="row ${b.paid ? 'paid' : ''}">
+            <input type="checkbox" ${b.paid ? 'checked' : ''} onchange="toggleBill(${b.id})" style="width:18px;height:18px">
+            <div class="info">
+              <div class="title">${b.title} <span class="badge ${b.owner.toLowerCase()}">${b.owner}</span></div>
+              <div class="meta">Due: ${b.due}</div>
+            </div>
+            <div class="amt">${fmt(b.amount)}</div>
+            <button class="btn sm" onclick="delBill(${b.id})">✕</button>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  if (tab === "savings") {
+    app.innerHTML = `
+      <div class="sec-title">Savings Buckets</div>
+      ${db.buckets.map((bk, idx) => {
+        const pct = Math.min(100, (bk.saved / bk.target) * 100);
+        return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>${bk.name}</strong>
+            <span style="font-size:12px;color:var(--muted)">${pct.toFixed(0)}%</span>
+          </div>
+          <div style="font-size:14px;margin-top:4px">${fmt(bk.saved)} / ${fmt(bk.target)}</div>
+          <div class="progress"><div style="width:${pct}%"></div></div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <input type="number" id="bk_${idx}" placeholder="Add ₱ amount" style="padding:6px">
+            <button class="btn" onclick="addBucket(${idx})" style="padding:6px 12px">+ Save</button>
+          </div>
+        </div>`;
+      }).join("")}
+    `;
+  }
+
+  if (tab === "alloc") {
+    const filtered = ownerFilter === "All" ? db.income : db.income.filter(x => x.owner === ownerFilter);
+    const totInc = filtered.reduce((a, b) => a + Number(b.amount), 0);
+    const tithes = totInc * 0.10;
+    const emer = totInc * 0.10;
+    const sav = totInc * 0.30;
+    const expCap = totInc * 0.50;
+
+    const billsFiltered = ownerFilter === "All" ? db.bills : db.bills.filter(x => x.owner === ownerFilter);
+    const totBills = billsFiltered.reduce((a, b) => a + Number(b.amount), 0);
+    const overExp = totBills > expCap;
+
+    app.innerHTML = `
+      <div class="tabs">
+        ${["All", "Jules", "James"].map(o => `<button class="pill ${ownerFilter===o?'active':''}" onclick="ownerFilter='${o}';render()">${o}</button>`).join("")}
+      </div>
+      <div class="card stat">
+        <div class="lbl">Base Income for Allocation (${ownerFilter})</div>
+        <div class="val ok">${fmt(totInc)}</div>
+      </div>
+      <div class="card">
+        <div class="row"><div class="info"><div class="title">10% · Tithes</div><div class="meta">FFJICI / Church commitment</div></div><div class="amt">${fmt(tithes)}</div></div>
+        <div class="row"><div class="info"><div class="title">10% · Emergency Funds</div><div class="meta">Post-wedding safety net</div></div><div class="amt">${fmt(emer)}</div></div>
+        <div class="row"><div class="info"><div class="title">30% · Savings</div><div class="meta">2027 House, Wedding, Cushion, Travel, Reno</div></div><div class="amt">${fmt(sav)}</div></div>
+        <div class="row"><div class="info"><div class="title">50% · Expenses Cap</div><div class="meta">Bills logged: ${fmt(totBills)}</div></div><div class="amt" style="color:${overExp?'var(--danger)':'var(--ok)'}">${fmt(expCap)}</div></div>
+      </div>
+      ${overExp ? `<div class="card" style="border-color:var(--danger);color:var(--danger);font-size:13px"><strong>Warning:</strong> Ang logged bills (${fmt(totBills)}) kay lampas og <strong>${fmt(totBills - expCap)}</strong> sa 50% Expenses cap.</div>` : ""}
+    `;
+  }
+}
+
+function addIncome(e) {
+  e.preventDefault();
+  db.income.unshift({
+    id: Date.now(), owner: iOwner.value, category: iCat.value,
+    title: iTitle.value, amount: Number(iAmt.value), date: iDate.value
+  });
+  save();
+}
+function delIncome(id) { db.income = db.income.filter(x => x.id !== id); save(); }
+function addBill(e) {
+  e.preventDefault();
+  db.bills.unshift({
+    id: Date.now(), owner: bOwner.value, title: bTitle.value,
+    amount: Number(bAmt.value), due: bDue.value, paid: false
+  });
+  save();
+}
+function toggleBill(id) {
+  const b = db.bills.find(x => x.id === id);
+  if (b) b.paid = !b.paid;
+  save();
+}
+function delBill(id) { db.bills = db.bills.filter(x => x.id !== id); save(); }
+function addBucket(idx) {
+  const inp = document.getElementById("bk_" + idx);
+  const val = Number(inp.value);
+  if (!val) return;
+  db.buckets[idx].saved += val;
+  save();
+}
+
+function startCountdown() {
+  clearInterval(window._wIv);
+  function tick() {
+    const el = document.getElementById("wTimer");
+    if (!el) return;
+    const diff = WEDDING_DATE - new Date();
+    if (diff <= 0) { el.textContent = "Happy Wedding Day! 🎉"; return; }
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    el.textContent = `${d}d ${h}h ${m}m ${String(s).padStart(2, "0")}s`;
+  }
+  tick();
+  window._wIv = setInterval(tick, 1000);
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+}
+render();
+</script>
+</body>
+</html>
