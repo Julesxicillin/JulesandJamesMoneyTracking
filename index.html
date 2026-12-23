@@ -208,46 +208,72 @@ function changePin() {
 
 async function cloudPush() {
   if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) return;
+  const headers = {
+    "apikey": CLOUD_CONFIG.anonKey,
+    "Content-Type": "application/json",
+    "Prefer": "resolution=merge-duplicates"
+  };
+  if (CLOUD_CONFIG.anonKey.startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${CLOUD_CONFIG.anonKey}`;
+  }
   try {
-    await fetch(`${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?on_conflict=id`, {
-      method: "POST",
-      headers: {
-        "apikey": CLOUD_CONFIG.anonKey,
-        "Authorization": `Bearer ${CLOUD_CONFIG.anonKey}`,
-        "Content-Type": "application/json",
-        "Prefer": "resolution=merge-duplicates"
-      },
-      body: JSON.stringify({ id: CLOUD_CONFIG.rowId, payload: db, updated_at: db.updatedAt })
-    });
+    const res = await fetch(
+      `${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?on_conflict=id`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          id: CLOUD_CONFIG.rowId,
+          payload: db,
+          updated_at: db.updatedAt || Date.now()
+        })
+      }
+    );
+    if (!res.ok) {
+      const txt = await res.text();
+      document.getElementById("syncStatus").textContent = `Sync err ${res.status}`;
+      console.error("cloudPush failed:", res.status, txt);
+      return;
+    }
     document.getElementById("syncStatus").textContent = "Cloud synced · just now";
-  } catch (_) {}
+  } catch (err) {
+    document.getElementById("syncStatus").textContent = "Sync offline / error";
+    console.error(err);
+  }
 }
 
 async function cloudPull() {
   if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) return;
+  const headers = { "apikey": CLOUD_CONFIG.anonKey };
+  if (CLOUD_CONFIG.anonKey.startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${CLOUD_CONFIG.anonKey}`;
+  }
   try {
-    const res = await fetch(`${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?id=eq.${CLOUD_CONFIG.rowId}&select=payload,updated_at`, {
-      headers: { "apikey": CLOUD_CONFIG.anonKey, "Authorization": `Bearer ${CLOUD_CONFIG.anonKey}` }
-    });
+    const res = await fetch(
+      `${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?id=eq.${encodeURIComponent(CLOUD_CONFIG.rowId)}&select=payload,updated_at`,
+      { headers }
+    );
+    if (!res.ok) {
+      document.getElementById("syncStatus").textContent = `Pull err ${res.status}`;
+      return;
+    }
     const rows = await res.json();
     if (Array.isArray(rows) && rows[0] && rows[0].payload) {
       const remote = rows[0].payload;
-      if ((remote.updatedAt || 0) > (db.updatedAt || 0)) {
-        db = remote;
+      const remoteTs = Number(rows[0].updated_at || remote.updatedAt || 0);
+      const localTs = Number(db.updatedAt || 0);
+      if (remoteTs > localTs) {
+        db = { ...remote, updatedAt: remoteTs };
         localStorage.setItem(KEY, JSON.stringify(db));
         render();
       }
       document.getElementById("syncStatus").textContent = "Live cloud sync active";
+    } else {
+      await cloudPush();
     }
-  } catch (_) {}
-}
-
-function manualRefresh() {
-  if ("caches" in window) {
-    caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+  } catch (err) {
+    console.error(err);
   }
-  cloudPull();
-  render();
 }
 
 function save() {
