@@ -103,7 +103,7 @@
 <header>
   <div>
     <h1>Jules & James Hub</h1>
-    <div class="sub" id="syncStatus">Local mode · Tap 🔄 to sync</div>
+    <div class="sub" id="syncStatus">Connecting to cloud...</div>
   </div>
   <div class="hbtns">
     <button onclick="manualRefresh()" title="Refresh / Sync">🔄</button>
@@ -130,7 +130,6 @@ const PIN_KEY = "jj_bill_pin_v1";
 const GOAL_2027 = 200000;
 const WEDDING_DATE = new Date("2027-04-08T08:00:00");
 
-// Optional real-time cloud sync (Supabase REST) — fill these to sync across iOS & web
 const CLOUD_CONFIG = {
   url: "https://utryqcgajydglotwyetg.supabase.co",
   anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0cnlxY2dhanlkZ2xvdHd5ZXRnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMzUzNzUsImV4cCI6MjExMzYxMTM3NX0.ECSOYkqCs3pLGGqDtoN2FZf-tm0rC-eUwkrrU8tCa94",
@@ -182,8 +181,15 @@ const DEFAULT_DATA = {
 };
 
 let db = JSON.parse(localStorage.getItem(KEY) || "null") || DEFAULT_DATA;
+if (!Array.isArray(db.todaDeposits)) db.todaDeposits = DEFAULT_DATA.todaDeposits.slice();
+
 let tab = "home";
 let ownerFilter = "All";
+
+function setSyncStatus(text) {
+  const el = document.getElementById("syncStatus");
+  if (el) el.textContent = text;
+}
 
 function getPin() { return localStorage.getItem(PIN_KEY) || "1210"; }
 function verifyPin(actionLabel) {
@@ -206,55 +212,60 @@ function changePin() {
   alert("4-digit bill PIN updated.");
 }
 
+function cloudHeaders(withJson = false) {
+  const key = (CLOUD_CONFIG.anonKey || "").trim();
+  const h = { "apikey": key };
+  if (key.startsWith("eyJ")) h["Authorization"] = `Bearer ${key}`;
+  if (withJson) {
+    h["Content-Type"] = "application/json";
+    h["Prefer"] = "resolution=merge-duplicates";
+  }
+  return h;
+}
+
 async function cloudPush() {
-  if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) return;
-  const headers = {
-    "apikey": CLOUD_CONFIG.anonKey,
-    "Content-Type": "application/json",
-    "Prefer": "resolution=merge-duplicates"
-  };
-  if (CLOUD_CONFIG.anonKey.startsWith("eyJ")) {
-    headers["Authorization"] = `Bearer ${CLOUD_CONFIG.anonKey}`;
+  if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) {
+    setSyncStatus("Local mode");
+    return;
   }
   try {
     const res = await fetch(
       `${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?on_conflict=id`,
       {
         method: "POST",
-        headers,
+        headers: cloudHeaders(true),
         body: JSON.stringify({
           id: CLOUD_CONFIG.rowId,
           payload: db,
-          updated_at: db.updatedAt || Date.now()
+          updated_at: Number(db.updatedAt || Date.now())
         })
       }
     );
     if (!res.ok) {
       const txt = await res.text();
-      document.getElementById("syncStatus").textContent = `Sync err ${res.status}`;
+      setSyncStatus(`Sync err ${res.status}`);
       console.error("cloudPush failed:", res.status, txt);
       return;
     }
-    document.getElementById("syncStatus").textContent = "Cloud synced · just now";
+    setSyncStatus("Cloud synced · just now");
   } catch (err) {
-    document.getElementById("syncStatus").textContent = "Sync offline / error";
+    setSyncStatus("Sync offline / error");
     console.error(err);
   }
 }
 
 async function cloudPull() {
-  if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) return;
-  const headers = { "apikey": CLOUD_CONFIG.anonKey };
-  if (CLOUD_CONFIG.anonKey.startsWith("eyJ")) {
-    headers["Authorization"] = `Bearer ${CLOUD_CONFIG.anonKey}`;
+  if (!CLOUD_CONFIG.url || !CLOUD_CONFIG.anonKey) {
+    setSyncStatus("Local mode");
+    return;
   }
   try {
     const res = await fetch(
       `${CLOUD_CONFIG.url}/rest/v1/${CLOUD_CONFIG.table}?id=eq.${encodeURIComponent(CLOUD_CONFIG.rowId)}&select=payload,updated_at`,
-      { headers }
+      { headers: cloudHeaders(false) }
     );
     if (!res.ok) {
-      document.getElementById("syncStatus").textContent = `Pull err ${res.status}`;
+      setSyncStatus(`Pull err ${res.status}`);
       return;
     }
     const rows = await res.json();
@@ -263,17 +274,26 @@ async function cloudPull() {
       const remoteTs = Number(rows[0].updated_at || remote.updatedAt || 0);
       const localTs = Number(db.updatedAt || 0);
       if (remoteTs > localTs) {
-        db = { ...remote, updatedAt: remoteTs };
+        db = { ...DEFAULT_DATA, ...remote, updatedAt: remoteTs };
+        if (!Array.isArray(db.todaDeposits)) db.todaDeposits = [];
         localStorage.setItem(KEY, JSON.stringify(db));
         render();
       }
-      document.getElementById("syncStatus").textContent = "Live cloud sync active";
+      setSyncStatus("Live cloud sync active");
     } else {
       await cloudPush();
     }
   } catch (err) {
     console.error(err);
   }
+}
+
+function manualRefresh() {
+  if ("caches" in window) {
+    caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+  }
+  cloudPull();
+  render();
 }
 
 function save() {
@@ -405,7 +425,7 @@ function render() {
 
       <div class="grid2">
         <div class="card stat">
-          <div class="lbl">Renta sa Toda (GoTyme)</div>
+          <div class="lbl">Renta sa Toda · ALL (GoTyme)</div>
           <div class="val ok">${fmt(todaBal)}</div>
         </div>
         <div class="card stat">
@@ -454,7 +474,7 @@ function render() {
       <div class="card">
         <div class="sec-title" style="margin-top:0">Add Income / Bonus / Incentive</div>
         <form class="add" onsubmit="addIncome(event)">
-          <select id="iOwner"><option value="James">James</option><option value="Jules">Jules</option></select>
+          <select id="iOwner"><option value="James">James</option><option value="Jules">Jules</option><option value="All">All (Shared)</option></select>
           <select id="iCat"><option>Sahod</option><option>Bonus / 13th Month</option><option>Incentive</option><option>Business</option><option>Other</option></select>
           <input id="iTitle" class="full" placeholder="Description" required>
           <input id="iAmt" type="number" step="0.01" placeholder="Amount (₱)" required>
@@ -463,16 +483,19 @@ function render() {
         </form>
       </div>
       <div class="card">
-        ${filtered.map(x => `
+        ${filtered.map(x => {
+          const badgeCls = x.owner === "All" ? "" : x.owner.toLowerCase();
+          const badgeTxt = x.owner === "All" ? "ALL / Shared" : x.owner;
+          return `
           <div class="row">
             <div class="info">
-              <div class="title">${x.title} <span class="badge ${x.owner.toLowerCase()}">${x.owner}</span></div>
+              <div class="title">${x.title} <span class="badge ${badgeCls}">${badgeTxt}</span></div>
               <div class="meta">${x.category} · ${x.date}</div>
             </div>
             <div class="amt ok">+${fmt(x.amount)}</div>
             <button class="btn sm" onclick="delIncome(${x.id})">✕</button>
-          </div>
-        `).join("")}
+          </div>`;
+        }).join("")}
       </div>
     `;
   }
@@ -542,6 +565,25 @@ function render() {
             <input type="number" step="0.01" id="bk_${idx}" placeholder="Add ₱ amount" style="padding:6px">
             <button class="btn" onclick="addBucket(${idx})" style="padding:6px 12px">+ Save</button>
           </div>
+          ${bk.id === "b_toda" ? `
+            <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <input type="month" id="toda_month" value="2026-12" style="flex:1;min-width:130px;padding:6px">
+              <input type="number" step="0.01" id="toda_amt" value="500" style="width:95px;padding:6px">
+              <button class="btn" onclick="addTodaDeposit(${idx})" style="padding:6px 12px">+ Log Renta</button>
+            </div>
+            <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+              <div class="meta" style="font-weight:700;margin-bottom:4px">Deposit History (Date & Time)</div>
+              ${(db.todaDeposits || []).map(d => `
+                <div class="row" style="padding:6px 0">
+                  <div class="info">
+                    <div class="title" style="font-size:12px">${d.month} · ${d.note || "Renta sa Toda"}</div>
+                    <div class="meta">Logged: ${d.loggedAt}</div>
+                  </div>
+                  <div class="amt ok" style="font-size:12px">+${fmt(d.amount)}</div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
         </div>`;
       }).join("")}
     `;
@@ -599,7 +641,22 @@ function addBucket(idx) {
   const inp = document.getElementById("bk_" + idx);
   const val = Number(inp.value);
   if (!val) return;
-  db.buckets[idx].saved += val;
+  db.buckets[idx].saved = Number(db.buckets[idx].saved || 0) + val;
+  save();
+}
+function addTodaDeposit(idx) {
+  const monthEl = document.getElementById("toda_month");
+  const amtEl = document.getElementById("toda_amt");
+  const amt = Number(amtEl ? amtEl.value : 500) || 500;
+  const month = (monthEl && monthEl.value) ? monthEl.value : "2026-12";
+  const nowStr = new Date().toLocaleString("en-PH", {
+    year: "numeric", month: "short", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+  if (!Array.isArray(db.todaDeposits)) db.todaDeposits = [];
+  db.todaDeposits.unshift({ id: Date.now(), month, amount: amt, note: `Kuya Jecklee renta (${month})`, loggedAt: nowStr });
+  db.buckets[idx].saved = Number(db.buckets[idx].saved || 0) + amt;
+  db.income.unshift({ id: Date.now() + 1, owner: "All", category: "Business", title: `Renta sa Toda — ${month} (Kuya Jecklee)`, amount: amt, date: nowStr });
   save();
 }
 
@@ -624,16 +681,17 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").then(() => {
       triggerDueAlerts(false);
-      cloudPull();
-      setInterval(cloudPull, 5000);
+    }).catch(() => {});
+  });
+}
+
+render();
+cloudPull();
+setInterval(cloudPull, 5000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) cloudPull();
 });
 window.addEventListener("focus", cloudPull);
-    });
-  });
-}
-render();
 </script>
 </body>
 </html>
