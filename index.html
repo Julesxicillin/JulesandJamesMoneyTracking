@@ -151,7 +151,10 @@ const DEFAULT_DATA = {
   ],
   income: [
     { id: 101, owner: "James", category: "13th Month", title: "13th Month Pay", amount: 20000, date: "2026-12-10" },
-    { id: 102, owner: "James", category: "Business", title: "Renta sa Toda — Kuya Jecklee (6 mos: Jun–Nov @ ₱500 + ₱12.97 interest)", amount: 3012.97, date: "2026-11-30" }
+    { id: 102, owner: "All", category: "Business", title: "Renta sa Toda — Kuya Jecklee (6 mos: Jun–Nov @ ₱500 + ₱12.97 interest)", amount: 3012.97, date: "2026-11-30" }
+  ],
+  todaDeposits: [
+    { id: "t_init", month: "Jun–Nov 2026", amount: 3012.97, note: "Initial GoTyme balance (6 mos @ ₱500 + ₱12.97 tubo)", loggedAt: "2026-11-30 12:00 PM" }
   ],
   bills: [
     { id: 201, owner: "Jules", title: "MacBook Installment (Dec)", amount: 4132.81, dueDate: "2026-12-05", paid: false },
@@ -168,7 +171,7 @@ const DEFAULT_DATA = {
   buckets: [
     { id: "b1", name: "2027 House & Wedding (On Hand)", saved: 26302, target: 200000 },
     { id: "b2", name: "Supplier & Catering Reserve (Separate)", saved: 0, target: 50000 },
-    { id: "b_toda", name: "Renta sa Toda · GoTyme (Kuya Jecklee · Jun–Nov paid, Dec due)", saved: 3012.97, target: 6000 },
+    { id: "b_toda", name: "Renta sa Toda · ALL (GoTyme · Kuya Jecklee)", saved: 3012.97, target: 6000 },
     { id: "b3", name: "Emergency Savings (Post-Wedding)", saved: 0, target: 50000 },
     { id: "b4", name: "Monthly Savings", saved: 0, target: 30000 },
     { id: "b5", name: "Cushion Money", saved: 0, target: 15000 },
