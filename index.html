@@ -10,15 +10,15 @@
   :root {
     --bg: #f4f6f8; --card: #ffffff; --text: #1e293b; --muted: #64748b;
     --border: #e2e8f0; --accent: #0d9488; --accent2: #d97706;
-    --danger: #dc2626; --ok: #16a34a;
+    --danger: #dc2626; --ok: #16a34a; --warn-bg: #fef3c7; --warn-text: #92400e;
   }
   [data-theme="dark"] {
     --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
     --border: #334155; --accent: #14b8a6; --accent2: #f59e0b;
-    --danger: #f87171; --ok: #4ade80;
+    --danger: #f87171; --ok: #4ade80; --warn-bg: #451a03; --warn-text: #fde68a;
   }
   * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
   header {
     background: var(--card); border-bottom: 1px solid var(--border);
     padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
@@ -35,6 +35,10 @@
     background: var(--card); border: 1px solid var(--border); border-radius: 14px;
     padding: 14px; margin-bottom: 12px;
   }
+  .alert-card {
+    background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--accent2);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-size: 13px;
+  }
   .cd-box {
     background: linear-gradient(135deg, var(--accent), #0f766e); color: #fff;
     border-radius: 14px; padding: 16px; margin-bottom: 12px; text-align: center;
@@ -43,7 +47,7 @@
   .cd-box .timer { font-size: 22px; font-weight: 800; margin-top: 4px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .stat .lbl { font-size: 11px; color: var(--muted); }
-  .stat .val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .stat .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
   .val.ok { color: var(--ok); } .val.danger { color: var(--danger); } .val.gold { color: var(--accent2); }
   .progress { background: var(--border); border-radius: 99px; height: 10px; overflow: hidden; margin-top: 8px; }
   .progress > div { background: var(--accent); height: 100%; transition: width .3s; }
@@ -78,6 +82,7 @@
   }
   .badge.jules { background: #ccfbf1; color: #115e59; }
   .badge.james { background: #fef3c7; color: #92400e; }
+  .badge.due-soon { background: #fee2e2; color: #991b1b; }
   form.add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   form.add .full { grid-column: 1 / -1; }
   input, select {
@@ -85,9 +90,10 @@
     background: var(--bg); color: var(--text); font-size: 13px;
   }
   .btn {
-    background: var(--accent); color: #fff; border: none; padding: 10px 14px;
-    border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    background: var(--accent); color: #fff; border: none; padding: 9px 12px;
+    border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer;
   }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
   .btn.sm { padding: 4px 8px; font-size: 11px; background: var(--danger); }
   .sec-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .4px; }
 </style>
@@ -100,6 +106,7 @@
     <div class="sub">Wedding & 2027 Money Tracker</div>
   </div>
   <div class="hbtns">
+    <button onclick="enableNotifications()" id="notifBtn" title="Enable iOS / Browser Alerts">🔔</button>
     <button onclick="exportData()" title="Backup JSON">⬇️</button>
     <button onclick="toggleTheme()" id="themeBtn">🌙</button>
   </div>
@@ -116,43 +123,44 @@
 </nav>
 
 <script>
-const KEY = "jj_finance_v1";
+const KEY = "jj_finance_v2";
 const GOAL_2027 = 200000;
 const WEDDING_DATE = new Date("2027-04-08T08:00:00");
 
 const DEFAULT_DATA = {
   cashLog: [
-    { id: 1, title: "Withdraw from Maya Savings", amount: 63700, date: "Dec 4", type: "in" },
-    { id: 2, title: "Loan Difference Deca", amount: 33000, date: "Dec 5", type: "out" },
-    { id: 3, title: "13th Month (James)", amount: 20000, date: "Dec", type: "in" },
-    { id: 4, title: "Gifts / Souvenirs", amount: 5000, date: "Dec", type: "out" },
-    { id: 5, title: "Wedding Supplies (Corsage 357, Essentials 1626, Boutonniere 108, Tulips 204, Paypay 1728)", amount: 4023, date: "Dec", type: "out" },
-    { id: 6, title: "DP Infinite Love Decor", amount: 10000, date: "Dec", type: "out" },
-    { id: 7, title: "Events by Donna Supplier", amount: 3375, date: "Dec", type: "out" },
-    { id: 8, title: "Hatag ni James kay Mama & Papa (Christmas)", amount: 2000, date: "Dec", type: "out" }
+    { id: 1, title: "Withdraw from Maya Savings", amount: 63700, date: "2026-12-04", type: "in" },
+    { id: 2, title: "Loan Difference Deca", amount: 33000, date: "2026-12-05", type: "out" },
+    { id: 3, title: "13th Month (James)", amount: 20000, date: "2026-12-10", type: "in" },
+    { id: 4, title: "Gifts / Souvenirs", amount: 5000, date: "2026-12-12", type: "out" },
+    { id: 5, title: "Events by Donna Supplier", amount: 3375, date: "2026-12-19", type: "out" },
+    { id: 6, title: "DP Infinite Love Decor", amount: 10000, date: "2026-12-20", type: "out" },
+    { id: 7, title: "Wedding Supplies (Corsage 357, Essentials 1626, Boutonniere 108, Tulips 204, Paypay 1728)", amount: 4023, date: "2026-12-23", type: "out" },
+    { id: 8, title: "Hatag ni James kay Mama & Papa (Christmas — from savings)", amount: 2000, date: "2026-12-25", type: "out" }
   ],
   income: [
-    { id: 101, owner: "James", category: "13th Month", title: "13th Month Pay", amount: 20000, date: "2026-12" }
+    { id: 101, owner: "James", category: "13th Month", title: "13th Month Pay", amount: 20000, date: "2026-12-10" }
   ],
   bills: [
-    { id: 201, owner: "Jules", title: "Shopee (until April 2027)", amount: 3043.56, due: "Jan 15", paid: false },
-    { id: 202, owner: "Jules", title: "Samal Lot (Total w/ James: ₱4,590)", amount: 2295, due: "Dec 30", paid: false },
-    { id: 203, owner: "Jules", title: "Internet Sirib", amount: 1000, due: "Dec 26", paid: false },
-    { id: 204, owner: "Jules", title: "James TikTok", amount: 2000, due: "Jan 5", paid: false },
-    { id: 205, owner: "Jules", title: "Adobe", amount: 855, due: "Dec 20", paid: false },
-    { id: 206, owner: "Jules", title: "MacBook Installment (Dec)", amount: 4132.81, due: "Dec 5", paid: false },
-    { id: 207, owner: "Jules", title: "Insurance", amount: 2085, due: "Dec 26", paid: false },
-    { id: 208, owner: "Jules", title: "Insurance Plus", amount: 3240.41, due: "Dec 29", paid: false },
-    { id: 209, owner: "Jules", title: "Starlink (credit to Atome)", amount: 4099, due: "Dec 25", paid: false },
-    { id: 210, owner: "Jules", title: "MacBook Installment (Jan)", amount: 4132.81, due: "Jan 6", paid: false }
+    { id: 201, owner: "Jules", title: "MacBook Installment (Dec)", amount: 4132.81, dueDate: "2026-12-05", paid: false },
+    { id: 202, owner: "Jules", title: "Adobe", amount: 855, dueDate: "2026-12-20", paid: false },
+    { id: 203, owner: "Jules", title: "Starlink (credit to Atome)", amount: 4099, dueDate: "2026-12-25", paid: false },
+    { id: 204, owner: "Jules", title: "Internet Sirib", amount: 1000, dueDate: "2026-12-26", paid: false },
+    { id: 205, owner: "Jules", title: "Insurance", amount: 2085, dueDate: "2026-12-26", paid: false },
+    { id: 206, owner: "Jules", title: "Insurance Plus", amount: 3240.41, dueDate: "2026-12-29", paid: false },
+    { id: 207, owner: "Jules", title: "Samal Lot (Total w/ James: ₱4,590)", amount: 2295, dueDate: "2026-12-30", paid: false },
+    { id: 208, owner: "Jules", title: "James TikTok", amount: 2000, dueDate: "2027-01-05", paid: false },
+    { id: 209, owner: "Jules", title: "MacBook Installment (Jan)", amount: 4132.81, dueDate: "2027-01-06", paid: false },
+    { id: 210, owner: "Jules", title: "Shopee (until April 2027)", amount: 3043.56, dueDate: "2027-01-15", paid: false }
   ],
   buckets: [
     { id: "b1", name: "2027 House & Wedding (On Hand)", saved: 26302, target: 200000 },
-    { id: "b2", name: "Emergency Savings (Post-Wedding)", saved: 0, target: 50000 },
-    { id: "b3", name: "Monthly Savings", saved: 0, target: 30000 },
-    { id: "b4", name: "Cushion Money", saved: 0, target: 15000 },
-    { id: "b5", name: "Travel Savings", saved: 0, target: 20000 },
-    { id: "b6", name: "Renovation Savings (Deca Mulig)", saved: 0, target: 50000 }
+    { id: "b2", name: "Supplier & Catering Reserve (Separate)", saved: 0, target: 50000 },
+    { id: "b3", name: "Emergency Savings (Post-Wedding)", saved: 0, target: 50000 },
+    { id: "b4", name: "Monthly Savings", saved: 0, target: 30000 },
+    { id: "b5", name: "Cushion Money", saved: 0, target: 15000 },
+    { id: "b6", name: "Travel Savings", saved: 0, target: 20000 },
+    { id: "b7", name: "Renovation Savings (Deca Mulig)", saved: 0, target: 50000 }
   ]
 };
 
@@ -162,6 +170,15 @@ let ownerFilter = "All";
 
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); render(); }
 function fmt(n) { return "₱" + Number(n || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function daysUntil(dateStr) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = String(dateStr).split("-").map(Number);
+  if (!y || !m || !d) return 999;
+  const target = new Date(y, m - 1, d);
+  return Math.round((target - today) / 86400000);
+}
 
 function setTab(t) {
   tab = t;
@@ -185,16 +202,91 @@ function exportData() {
   a.click();
 }
 
+async function enableNotifications() {
+  if (!("Notification" in window)) {
+    alert("Notifications are not supported in this browser. On iOS, install to Home Screen first (iOS 16.4+) and use the Remind (.ics) button per bill.");
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") {
+    triggerDueAlerts(true);
+  } else {
+    alert("Permission not granted. Use the 'Remind 1wk' (.ics) button on each bill to add alerts to Apple Calendar.");
+  }
+}
+
+function triggerDueAlerts(showConfirm = false) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const soon = db.bills.filter(b => !b.paid && daysUntil(b.dueDate) <= 7);
+  if (!soon.length) {
+    if (showConfirm) new Notification("J&J Tracker", { body: "No unpaid bills due within 7 days." });
+    return;
+  }
+  const notifiedKey = "jj_notified_" + new Date().toISOString().slice(0, 10);
+  if (!showConfirm && localStorage.getItem(notifiedKey)) return;
+  const list = soon.slice(0, 3).map(b => `${b.owner}: ${b.title} (${b.dueDate})`).join(", ");
+  new Notification("Upcoming Due (≤ 7 days)", { body: list });
+  localStorage.setItem(notifiedKey, "1");
+}
+
+function downloadBillICS(bill) {
+  const [y, m, d] = bill.dueDate.split("-").map(Number);
+  const due = new Date(y, m - 1, d, 9, 0, 0);
+  const end = new Date(y, m - 1, d, 9, 30, 0);
+  const pad = n => String(n).padStart(2, "0");
+  const stamp = dt => `${dt.getFullYear()}${pad(dt.getMonth()+1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Jules & James Finance//EN",
+    "BEGIN:VEVENT",
+    `UID:bill-${bill.id}@jjtracker`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(due)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:[${bill.owner}] Due: ${bill.title} (${fmt(bill.amount)})`,
+    "BEGIN:VALARM",
+    "TRIGGER:-P7D",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Bill due in 1 week",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `due-${bill.owner.toLowerCase()}-${bill.dueDate}.ics`;
+  a.click();
+}
+
 function render() {
   const app = document.getElementById("app");
+  const dueSoonBills = db.bills
+    .filter(b => !b.paid && daysUntil(b.dueDate) <= 7)
+    .sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate));
+
+  const alertHtml = dueSoonBills.length ? `
+    <div class="alert-card">
+      <strong>🔔 Due Within 1 Week (7 days):</strong>
+      ${dueSoonBills.map(b => {
+        const d = daysUntil(b.dueDate);
+        const tag = d < 0 ? `${Math.abs(d)}d overdue` : d === 0 ? "DUE TODAY" : `in ${d}d`;
+        return `<div style="margin-top:4px">• <strong>${b.owner}</strong>: ${b.title} — ${fmt(b.amount)} (${b.dueDate} · <em>${tag}</em>)</div>`;
+      }).join("")}
+    </div>
+  ` : "";
+
   if (tab === "home") {
     const cashIn = db.cashLog.filter(x => x.type === "in").reduce((a, b) => a + b.amount, 0);
     const cashOut = db.cashLog.filter(x => x.type === "out").reduce((a, b) => a + b.amount, 0);
     const moneyOnHand = cashIn - cashOut;
+    const supplierReserve = (db.buckets.find(x => x.id === "b2") || { saved: 0 }).saved;
     const unpaidBills = db.bills.filter(b => !b.paid).reduce((a, b) => a + Number(b.amount), 0);
     const pct = Math.min(100, (moneyOnHand / GOAL_2027) * 100);
 
     app.innerHTML = `
+      ${alertHtml}
       <div class="cd-box">
         <div class="label">Countdown to Our Wedding · April 8, 2027</div>
         <div class="timer" id="wTimer">Loading...</div>
@@ -202,13 +294,18 @@ function render() {
 
       <div class="grid2">
         <div class="card stat">
-          <div class="lbl">Money on Hand (Wedding/House)</div>
+          <div class="lbl">2027 House & Wedding (On Hand)</div>
           <div class="val ok">${fmt(moneyOnHand)}</div>
         </div>
         <div class="card stat">
-          <div class="lbl">Unpaid Bills Total</div>
-          <div class="val danger">${fmt(unpaidBills)}</div>
+          <div class="lbl">Supplier / Catering Reserve</div>
+          <div class="val gold">${fmt(supplierReserve)}</div>
         </div>
+      </div>
+
+      <div class="card stat">
+        <div class="lbl">Unpaid Bills Total (Jules & James)</div>
+        <div class="val danger">${fmt(unpaidBills)}</div>
       </div>
 
       <div class="card">
@@ -219,13 +316,13 @@ function render() {
         <div class="progress"><div style="width:${pct}%"></div></div>
       </div>
 
-      <div class="sec-title">Cash on Hand Breakdown</div>
+      <div class="sec-title">Cash & Release Log (With Dates)</div>
       <div class="card">
         ${db.cashLog.map(c => `
           <div class="row">
             <div class="info">
               <div class="title">${c.title}</div>
-              <div class="meta">${c.date}</div>
+              <div class="meta">Date: ${c.date}</div>
             </div>
             <div class="amt" style="color:${c.type === 'in' ? 'var(--ok)' : 'var(--danger)'}">
               ${c.type === 'in' ? '+' : '-'}${fmt(c.amount)}
@@ -255,7 +352,7 @@ function render() {
           <select id="iCat"><option>Sahod</option><option>Bonus / 13th Month</option><option>Incentive</option><option>Other</option></select>
           <input id="iTitle" class="full" placeholder="Description (e.g., Dec Cutoff Sahod)" required>
           <input id="iAmt" type="number" step="0.01" placeholder="Amount (₱)" required>
-          <input id="iDate" type="month" value="2026-12">
+          <input id="iDate" type="date" value="2026-12-23" required>
           <button class="btn full" type="submit">+ Add Income</button>
         </form>
       </div>
@@ -275,9 +372,12 @@ function render() {
   }
 
   if (tab === "bills") {
-    const filtered = ownerFilter === "All" ? db.bills : db.bills.filter(x => x.owner === ownerFilter);
+    const filtered = (ownerFilter === "All" ? db.bills : db.bills.filter(x => x.owner === ownerFilter))
+      .slice().sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate));
     const unpaid = filtered.filter(b => !b.paid).reduce((a, b) => a + Number(b.amount), 0);
+
     app.innerHTML = `
+      ${alertHtml}
       <div class="tabs">
         ${["All", "Jules", "James"].map(o => `<button class="pill ${ownerFilter===o?'active':''}" onclick="ownerFilter='${o}';render()">${o}</button>`).join("")}
       </div>
@@ -286,34 +386,42 @@ function render() {
         <div class="val danger">${fmt(unpaid)}</div>
       </div>
       <div class="card">
-        <div class="sec-title" style="margin-top:0">Add Bill / Bayrunon</div>
+        <div class="sec-title" style="margin-top:0">Add Upcoming Bill (Jules or James)</div>
         <form class="add" onsubmit="addBill(event)">
           <select id="bOwner"><option value="James">James</option><option value="Jules">Jules</option></select>
-          <input id="bDue" placeholder="Due date (e.g., Jan 15)" required>
+          <input id="bDue" type="date" value="2027-01-10" required>
           <input id="bTitle" class="full" placeholder="Bill name" required>
           <input id="bAmt" type="number" step="0.01" placeholder="Amount (₱)" required>
           <button class="btn" type="submit">+ Add Bill</button>
         </form>
       </div>
       <div class="card">
-        ${filtered.map(b => `
+        ${filtered.length ? filtered.map(b => {
+          const d = daysUntil(b.dueDate);
+          const soon = !b.paid && d <= 7;
+          return `
           <div class="row ${b.paid ? 'paid' : ''}">
             <input type="checkbox" ${b.paid ? 'checked' : ''} onchange="toggleBill(${b.id})" style="width:18px;height:18px">
             <div class="info">
-              <div class="title">${b.title} <span class="badge ${b.owner.toLowerCase()}">${b.owner}</span></div>
-              <div class="meta">Due: ${b.due}</div>
+              <div class="title">
+                ${b.title}
+                <span class="badge ${b.owner.toLowerCase()}">${b.owner}</span>
+                ${soon ? `<span class="badge due-soon">${d < 0 ? 'Overdue' : d === 0 ? 'Due Today' : 'Due in ' + d + 'd'}</span>` : ''}
+              </div>
+              <div class="meta">Due: ${b.dueDate}</div>
             </div>
             <div class="amt">${fmt(b.amount)}</div>
+            <button class="btn ghost" onclick='downloadBillICS(${JSON.stringify(b)})' title="Add 1-week iOS Calendar reminder">📅</button>
             <button class="btn sm" onclick="delBill(${b.id})">✕</button>
-          </div>
-        `).join("")}
+          </div>`;
+        }).join("") : `<div class="meta">No bills for ${ownerFilter}.</div>`}
       </div>
     `;
   }
 
   if (tab === "savings") {
     app.innerHTML = `
-      <div class="sec-title">Savings Buckets</div>
+      <div class="sec-title">Savings & Reserve Buckets</div>
       ${db.buckets.map((bk, idx) => {
         const pct = Math.min(100, (bk.saved / bk.target) * 100);
         return `
@@ -359,7 +467,7 @@ function render() {
         <div class="row"><div class="info"><div class="title">30% · Savings</div><div class="meta">2027 House, Wedding, Cushion, Travel, Reno</div></div><div class="amt">${fmt(sav)}</div></div>
         <div class="row"><div class="info"><div class="title">50% · Expenses Cap</div><div class="meta">Bills logged: ${fmt(totBills)}</div></div><div class="amt" style="color:${overExp?'var(--danger)':'var(--ok)'}">${fmt(expCap)}</div></div>
       </div>
-      ${overExp ? `<div class="card" style="border-color:var(--danger);color:var(--danger);font-size:13px"><strong>Warning:</strong> Ang logged bills (${fmt(totBills)}) kay lampas og <strong>${fmt(totBills - expCap)}</strong> sa 50% Expenses cap.</div>` : ""}
+      ${overExp ? `<div class="alert-card"><strong>Warning:</strong> Ang logged bills (${fmt(totBills)}) kay lampas og <strong>${fmt(totBills - expCap)}</strong> sa 50% Expenses cap.</div>` : ""}
     `;
   }
 }
@@ -377,7 +485,7 @@ function addBill(e) {
   e.preventDefault();
   db.bills.unshift({
     id: Date.now(), owner: bOwner.value, title: bTitle.value,
-    amount: Number(bAmt.value), due: bDue.value, paid: false
+    amount: Number(bAmt.value), dueDate: bDue.value, paid: false
   });
   save();
 }
@@ -413,7 +521,9 @@ function startCountdown() {
 }
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").then(() => triggerDueAlerts(false));
+  });
 }
 render();
 </script>
